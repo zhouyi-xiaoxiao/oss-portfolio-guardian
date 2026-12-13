@@ -1,0 +1,22 @@
+{
+  "repositories": [
+    "example-org/example-lib",
+    "octocat/Hello-World"
+  ],
+  "owned_repositories": [
+    "example-user/demo-tool"
+  ],
+  "github_user": "example-user",
+  "stale_days": 45,
+  "bot_logins": [
+    "github-actions",
+    "dependabot",
+    "codecov",
+    "renovate"
+  ],
+  "state_path": "guardian-state.json",
+  "lock_path": "guardian-state.lock",
+  "gh_timeout": 40,
+  "max_prs": 100,
+  "max_repositories": 100
+}

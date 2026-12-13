@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use OSS Portfolio Guardian, please cite this repository."
+title: "OSS Portfolio Guardian"
+version: 0.1.0
+date-released: 2026-01-01
+abstract: "A read-only, dependency-free monitor for open-source portfolio health."
+authors:
+  - family-names: Xiaoxiao
+    given-names: Zhouyi
+license: MIT
+repository-code: https://github.com/example-user/oss-portfolio-guardian
+keywords:
+  - open-source
+  - portfolio
+  - monitoring
+  - GitHub
+preferred-citation:
+  type: software
+  title: "OSS Portfolio Guardian"
+  authors:
+    - family-names: Xiaoxiao
+      given-names: Zhouyi
+  year: 2026

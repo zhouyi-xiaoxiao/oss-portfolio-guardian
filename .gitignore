@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.coverage
+.pytest_cache/
+guardian-config.json
+guardian-state.json
+guardian-state.lock
+demo-state.json
+demo-state.lock

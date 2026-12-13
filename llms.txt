@@ -1,0 +1,11 @@
+# OSS Portfolio Guardian
+
+A Python 3.9+ standard-library-only tool that creates read-only portfolio reports from GitHub CLI metadata.
+
+- Install: `python -m pip install .`
+- Offline smoke test: `oss-guardian demo`
+- Config template: `oss-guardian init-config --path guardian-config.json`
+- Validate: `oss-guardian validate-config --config guardian-config.json`
+- Sync: `oss-guardian sync --config guardian-config.json --output-md report.md`
+- Core modules: `config`, `models`, `github_client`, `analyzer`, `storage`, `renderer`, `cli`
+- Safety: no GitHub mutations, bounded subprocesses, atomic state writes, single-instance lock, stale-error preservation
