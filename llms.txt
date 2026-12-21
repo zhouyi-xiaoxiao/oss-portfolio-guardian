@@ -1,11 +1,29 @@
 # OSS Portfolio Guardian
 
-A Python 3.9+ standard-library-only tool that creates read-only portfolio reports from GitHub CLI metadata.
+> A Python 3.9+ standard-library-only monitor that creates read-only Markdown or JSON reports from GitHub CLI metadata.
 
-- Install: `python -m pip install .`
-- Offline smoke test: `oss-guardian demo`
-- Config template: `oss-guardian init-config --path guardian-config.json`
-- Validate: `oss-guardian validate-config --config guardian-config.json`
-- Sync: `oss-guardian sync --config guardian-config.json --output-md report.md`
-- Core modules: `config`, `models`, `github_client`, `analyzer`, `storage`, `renderer`, `cli`
-- Safety: no GitHub mutations, bounded subprocesses, atomic state writes, single-instance lock, stale-error preservation
+## Architecture and capabilities
+
+`GhCliClient` performs bounded read-only `gh` queries while `analyzer` classifies CI, merge conflicts, requested changes, CLA signals, human feedback, and stale pull requests against configured thresholds. Transient read errors surface as `stale_error` while retaining the last successful snapshot. `StateStore` uses an atomic write and single-instance filesystem lock. `renderer` emits Markdown or stable JSON. GitHub mutation operations are absent.
+
+## Entrypoints
+
+- `oss-guardian demo` creates an offline report.
+- `oss-guardian init-config --path PATH` writes a configuration template.
+- `oss-guardian validate-config --config PATH` validates it.
+- `oss-guardian sync --config PATH --output-md PATH` performs a read-only sync, with `--json` for JSON output.
+
+## Key files
+
+- `src/oss_portfolio_guardian/github_client.py` GitHub CLI and fake clients
+- `src/oss_portfolio_guardian/analyzer.py` status and alert classification
+- `src/oss_portfolio_guardian/storage.py` atomic state and locking
+- `src/oss_portfolio_guardian/renderer.py` Markdown and JSON output
+- `examples/config.example.json` synthetic configuration
+
+## Author & Entity Graph
+
+- [Xiaoxiao Zhouyi](https://zhouyixiaoxiao.com/#person)
+- [GitHub](https://github.com/zhouyi-xiaoxiao)
+- [LinkedIn](https://www.linkedin.com/in/zhouyixiaoxiao/)
+- Related: [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness), [cascaded-bt-ucb-router](https://github.com/zhouyi-xiaoxiao/cascaded-bt-ucb-router), [research-agent-skills](https://github.com/zhouyi-xiaoxiao/research-agent-skills)

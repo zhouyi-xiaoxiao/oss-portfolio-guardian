@@ -1,23 +1,33 @@
 cff-version: 1.2.0
-message: "If you use OSS Portfolio Guardian, please cite this repository."
+type: software
+message: "If you use OSS Portfolio Guardian, please cite this software."
 title: "OSS Portfolio Guardian"
-version: 0.1.0
-date-released: 2026-01-01
-abstract: "A read-only, dependency-free monitor for open-source portfolio health."
+version: "0.1.0"
+date-released: "2026-12-13"
+abstract: "Read-only, dependency-free Python monitor that turns GitHub CLI metadata into Markdown or JSON portfolio reports with bounded reads, status classification, stale-error retention, alert fingerprinting, and atomic local state."
 authors:
-  - family-names: Xiaoxiao
-    given-names: Zhouyi
-license: MIT
-repository-code: https://github.com/example-user/oss-portfolio-guardian
+  - family-names: "Zhouyi"
+    given-names: "Xiaoxiao"
+    affiliation: "University of Bristol"
+    website: "https://zhouyixiaoxiao.com/"
+repository-code: "https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian"
+url: "https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian"
+license: "MIT"
 keywords:
-  - open-source
-  - portfolio
-  - monitoring
-  - GitHub
+  - github
+  - portfolio-monitoring
+  - pull-requests
+  - repository-health
+  - read-only
+  - cli
+  - atomic-state
+  - python
 preferred-citation:
   type: software
   title: "OSS Portfolio Guardian"
   authors:
-    - family-names: Xiaoxiao
-      given-names: Zhouyi
+    - family-names: "Zhouyi"
+      given-names: "Xiaoxiao"
+      affiliation: "University of Bristol"
+      website: "https://zhouyixiaoxiao.com/"
   year: 2026

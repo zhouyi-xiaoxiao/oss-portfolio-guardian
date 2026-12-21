@@ -80,3 +80,7 @@ Use `oss-guardian sync --json` or serialize the state file. Both use stable JSON
 The project has no runtime dependencies. CI tests Python 3.9, 3.11, and 3.13, runs unittest discovery, compiles source and tests, exercises the CLI, and scans tracked example and source files for accidental local paths.
 
 Contributions should preserve the read-only boundary, standard-library runtime, atomic state semantics, and synthetic examples.
+
+## Related Repositories & Author
+
+Created by [Xiaoxiao Zhouyi](https://zhouyixiaoxiao.com/). Related work includes [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness), [cascaded-bt-ucb-router](https://github.com/zhouyi-xiaoxiao/cascaded-bt-ucb-router), and [research-agent-skills](https://github.com/zhouyi-xiaoxiao/research-agent-skills).
