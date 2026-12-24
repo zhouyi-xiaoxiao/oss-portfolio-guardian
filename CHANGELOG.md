@@ -8,6 +8,7 @@
 - `sync --json` printed Markdown.
 - A repository that has never been read shows `unknown` instead of zeros. An incomplete response from `gh` is an error instead of a zero.
 - A pull request with a failed commit status, as opposed to a failed check run, was reported as `ALL_GREEN`.
+- When there were more pull requests than `max_prs`, the rest were dropped without a word. Fetch status now says `truncated`.
 - The same alert came back on every second run, and `STALE_nD` came back daily.
 - The README said that CI covered Python 3.9. It did not; now it does.
 

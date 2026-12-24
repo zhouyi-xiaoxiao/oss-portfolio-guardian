@@ -31,6 +31,7 @@ class Outcome(NamedTuple):
     status: str
     detail: str
     items: Sequence[str] = ()
+    unjudged: Sequence[str] = ()
 
 
 class WebWork(NamedTuple):
@@ -134,6 +135,7 @@ class RepoReader:
             return Outcome("not_applicable", "no GitHub Actions workflows")
         problems: List[Tuple[str, str]] = []
         passed: List[str] = []
+        silent: List[str] = []
         for workflow in workflows:
             name = workflow["name"]
             try:
@@ -148,9 +150,13 @@ class RepoReader:
                 unknown.append("%s: %s" % (name, text))
             elif state == "passed":
                 passed.append(text)
+            else:
+                silent.append(name)
+        note = "no conclusive run on %s: %s" % (self.view["branch"], _summary(silent)) if silent else ""
         if not (problems or unknown or passed):
-            return Outcome("not_applicable", "no finished run on %s" % self.view["branch"])
-        return _conclude(problems, unknown, "%d workflow(s) passed on %s" % (len(passed), self.view["branch"]) if passed else "")
+            return Outcome("not_applicable", note, unjudged=silent)
+        result = _conclude(problems, unknown, "%d workflow(s) passed on %s" % (len(passed), self.view["branch"]) if passed else "")
+        return result._replace(detail="%s; %s" % (result.detail, note), unjudged=silent) if silent else result
 
     def _last_run(self, workflow: Mapping[str, Any]) -> Tuple[str, str]:
         value = self.get("/actions/workflows/%d/runs?branch=%s&per_page=%d" % (
@@ -161,7 +167,7 @@ class RepoReader:
         if not finished:
             if value["total_count"] > len(value["workflow_runs"]):
                 return "unknown", "no conclusive run among the latest %d" % len(value["workflow_runs"])
-            return "none", "no finished run"
+            return "none", ""
         latest = finished[0]
         if latest["conclusion"] in PASSED:
             return "passed", "passed on %s" % _day(latest["created_at"])
@@ -505,7 +511,7 @@ def finish(collected: Mapping[str, Mapping[str, Any]], checker: LinkChecker) -> 
 
 def to_result(check: str, outcome: Outcome, previous: Optional[HygieneResult], when: str) -> HygieneResult:
     """Attach the last readable result when this run could not read everything."""
-    result = HygieneResult(check, outcome.status, outcome.detail, list(outcome.items), when)
+    result = HygieneResult(check, outcome.status, outcome.detail, list(outcome.items), when, unjudged=list(outcome.unjudged))
     if previous and outcome.status in ("unreadable", "partial"):
         if previous.status in ("unreadable", "partial") and previous.last_status:
             result.last_status, result.last_detail = previous.last_status, previous.last_detail

@@ -1,4 +1,15 @@
-"""Replays recorded, sanitised ``gh`` responses in place of ``subprocess.run``.
+"""Replays ``gh`` responses in place of ``subprocess.run``.
+
+Where the fixtures come from:
+
+- Printed by gh, unchanged: the two field lists.
+- Recorded, then names and addresses replaced and unused fields removed:
+  repository settings, workflows and workflow runs. In ``repo_view.json`` the
+  issue count was also changed, to match ``issues.json``.
+- Derived from a recording: ``commits.json`` keeps which of 100 commits were
+  written by a bot; the rest is synthetic.
+- Written by hand with the field names of real responses: file tree, README,
+  ``pyproject.toml``, issues, the repository list, and the replies below.
 
 It answers like the real program: an unknown ``--json`` field ends with the
 recorded error, an unknown path with HTTP 404, and any command that is not a

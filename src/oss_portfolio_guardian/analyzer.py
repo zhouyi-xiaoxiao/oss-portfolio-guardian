@@ -210,11 +210,18 @@ def analyze(client: GitHubClient, config: GuardianConfig, previous: Optional[Por
     statuses: Dict[str, str] = {}
     errors: Dict[str, str] = {}
     try:
-        rows = client.fetch_pull_requests(config.repositories, config.github_user, config.max_prs) if config.repositories else []
+        # One more than the limit, so that a list that was cut short can be told from a full one.
+        rows = client.fetch_pull_requests(config.repositories, config.github_user, config.max_prs + 1) if config.repositories else []
+        more = len(rows) > config.max_prs
+        rows = rows[:config.max_prs]
         prs = [classify_pr(item, config.stale_days, config.github_user, config.bot_logins, now) for item in rows]
         statuses["pull_requests"] = "ok"
         if not config.repositories or not (config.github_user or rows):
             statuses["pull_requests"] = "not_configured"
+        elif more:
+            statuses["pull_requests"] = "truncated"
+            errors["pull_requests"] = ("only the first %d open pull requests were read (max_prs); those of repositories "
+                                       "later in the list may be missing" % config.max_prs)
     except (GitHubClientError, AttributeError, TypeError, ValueError) as exc:
         statuses["pull_requests"] = "stale_error"
         errors["pull_requests"] = str(exc) if isinstance(exc, GitHubClientError) else "unexpected response from GitHub"

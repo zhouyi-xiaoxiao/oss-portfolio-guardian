@@ -1,4 +1,4 @@
-"""End-to-end ``sync`` runs against recorded responses."""
+"""End-to-end ``sync`` runs against replayed responses, see gh_replay.py."""
 import contextlib
 import io
 import json
@@ -73,7 +73,7 @@ class SyncTests(unittest.TestCase):
         report = self.sync(ReplayGh(fail=OFFLINE), real_state=True)
         self.assertEqual(report["repositories"][0]["open_issues"], 3)
 
-    def test_every_check_on_recorded_data(self):
+    def test_every_check_on_replayed_data(self):
         checks = self.checks(self.sync(ReplayGh(), github_user="example-user"))
         status = {name: item["status"] for name, item in checks.items()}
         self.assertEqual(status, {
@@ -159,6 +159,25 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(report["api_calls"], 5)
         self.assertEqual(report["repositories"][1]["fetch_status"], "stale_error")
         self.assertIn("limit of 5 GitHub calls", report["repositories"][1]["error"])
+
+    def test_pull_request_limit_is_reported_not_hidden(self):
+        class WithPullRequests(ReplayGh):
+            def __call__(self, command, **kwargs):
+                result = super().__call__(command, **kwargs)
+                args = list(command[1:])
+                if args[:2] != ["pr", "list"] or result.returncode:
+                    return result
+                fields = args[args.index("--json") + 1].split(",")
+                rows = [dict(dict.fromkeys(fields), number=n, title="t", state="OPEN") for n in (1, 2)]
+                return self._done(command, 0, json.dumps(rows[:int(args[args.index("--limit") + 1])]), "")
+
+        settings = {"owned_repositories": [], "repositories": ["example-org/a", "example-org/b"], "github_user": "example-user"}
+        for limit, shown, status in ((1, 1, "truncated"), (2, 2, "truncated"), (3, 3, "truncated"), (4, 4, "ok"), (5, 4, "ok")):
+            report = self.sync(WithPullRequests(), max_prs=limit, **settings)
+            self.assertEqual((len(report["prs"]), report["fetch_status"]["pull_requests"]), (shown, status), limit)
+            self.assertEqual("max_prs" in report["fetch_errors"].get("pull_requests", ""), status == "truncated", limit)
+        text = self.sync(WithPullRequests(), args=(), max_prs=2, **settings)
+        self.assertIn("Only the first 2 open pull requests are listed", text)
 
     def test_every_check_can_be_switched_off(self):
         names = list(self.checks(self.sync(ReplayGh())))

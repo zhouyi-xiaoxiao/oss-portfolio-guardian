@@ -64,6 +64,7 @@ class HygieneResult:
     ``status`` is ``ok``, ``problem``, ``partial`` (no problem found, but part of
     the check could not be read), ``unreadable`` or ``not_applicable``. When a
     check cannot be read, the last result that could be read stays in ``last_*``.
+    ``unjudged`` names workflows that were read but have no result to judge.
     """
 
     check: str
@@ -75,6 +76,7 @@ class HygieneResult:
     last_detail: str = ""
     last_items: List[str] = field(default_factory=list)
     last_checked_at: str = ""
+    unjudged: List[str] = field(default_factory=list)
 
     @classmethod
     def from_mapping(cls, value: Dict[str, Any]) -> "HygieneResult":

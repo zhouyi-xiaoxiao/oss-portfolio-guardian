@@ -68,6 +68,10 @@ def _hygiene(repositories: List[RepoSnapshot]) -> List[str]:
             rows = [_entry(repo, item) for repo, item in chosen if item.check == check]
             if rows:
                 lines += ["", "**%s**" % TITLES[check], ""] + rows
+    # Problems and partial results already show this in their own entry.
+    rows = [_entry(repo, item) for repo, item in found if item.unjudged and item.status in ("ok", "not_applicable")]
+    if rows:
+        lines += ["", "### No result to judge", ""] + rows
     return lines
 
 
@@ -88,6 +92,8 @@ def render_markdown(snapshot: PortfolioSnapshot) -> str:
             title = _text(pr.title or "untitled")
             link = "[%s](%s)" % (title, pr.url) if pr.url else title
             lines.append("| `%s` | %s | %s | %s | %d | %s |" % (pr.repo, pr.number, link, ", ".join(pr.statuses), pr.idle_days, pr.fetch_status))
+        if snapshot.fetch_status.get("pull_requests") == "truncated":
+            lines += ["", "Only the first %d open pull requests are listed, see Fetch status." % len(snapshot.prs)]
     lines += ["", "## Owned repositories", ""]
     if not snapshot.repositories:
         listed = [value for key, value in snapshot.fetch_status.items() if key.startswith("owned_user:")]

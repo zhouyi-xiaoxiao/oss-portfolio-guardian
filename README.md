@@ -44,7 +44,7 @@ These are the repositories in `owned_repositories`, plus all public, non-fork re
 
 | Switch | Reports a problem when |
 | --- | --- |
-| `ci` | the latest finished GitHub Actions run of a workflow on the default branch failed (cancelled and skipped runs are passed over) |
+| `ci` | the latest finished GitHub Actions run of a workflow on the default branch failed (cancelled and skipped runs are passed over; a workflow with no other run is listed under "No result to judge") |
 | `disabled_workflows` | a workflow is disabled, by a person or by GitHub after inactivity |
 | `homepage` | the homepage set on GitHub answers 404, 410 or a server error, its host name does not exist, it refuses the connection, or its certificate is invalid |
 | `secret_scanning` | GitHub secret scanning is off |
@@ -68,6 +68,8 @@ A failed read never turns into a zero or an `ok`. The row is marked `stale_error
 
 After a rate-limit or login error, or three network failures in a row, the run stops asking GitHub and marks the rest as not read. `sync` still exits with 0 in these cases, so scripts should look at `fetch_status` in the JSON output.
 
+If there are more pull requests or repositories than `max_prs` or `max_repositories` allows, the report shows the first ones and Fetch status says `truncated`.
+
 New alerts are listed once, when a condition first appears.
 
 ## Settings
@@ -90,7 +92,7 @@ New alerts are listed once, when a condition first appears.
 | `gh_timeout`, `link_timeout` | 40, 15 | seconds per call or web request |
 | `state_path`, `lock_path` | `guardian-state.json`, `guardian-state.lock` | state file and lock file, relative to the current directory |
 
-A run over 48 repositories on 2026-12-24 took 38 seconds, 374 GitHub calls and 106 web requests.
+A run over 48 repositories on 2026-12-24 took 46 seconds, 372 GitHub calls and 106 web requests.
 
 ## What it sends
 

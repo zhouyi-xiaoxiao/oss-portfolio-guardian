@@ -64,6 +64,34 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.ci().status, "not_applicable")
         self.assertEqual(self.ci(run_of("cancelled"), total=50).status, "partial")
 
+    def test_workflow_without_a_result_is_named(self):
+        path = "/actions/workflows/%d/runs?branch=main&per_page=20"
+        workflows = {"total_count": 2, "workflows": [
+            {"id": 101, "name": "tests", "path": "tests.yml", "state": "active"},
+            {"id": 102, "name": "deploy", "path": "deploy.yml", "state": "active"}]}
+        for silent in ([], [run_of("cancelled")], [run_of("skipped")], [run_of(None, status="in_progress")]):
+            for conclusion, status in (("success", "ok"), ("failure", "problem"), ("surprise", "partial")):
+                result = self.outcome("ci", {
+                    "/actions/workflows?per_page=100": workflows,
+                    path % 101: {"total_count": 1, "workflow_runs": [run_of(conclusion)]},
+                    path % 102: {"total_count": len(silent), "workflow_runs": silent}})
+                self.assertEqual(result.status, status)
+                self.assertIn("no conclusive run on main: deploy", result.detail)
+                self.assertEqual(list(result.items), ["tests.yml"] if status == "problem" else [])
+        self.assertNotIn("no conclusive run", self.ci(run_of("success")).detail)
+        self.assertIn("no conclusive run on main: t", self.ci().detail)
+
+    def test_workflow_without_a_result_is_in_the_report(self):
+        for status in ("ok", "not_applicable"):
+            entry = HygieneResult("ci", status, "no conclusive run on main: deploy", unjudged=["deploy"])
+            repo = RepoSnapshot(repo=REPO, fetch_status="ok", hygiene=[entry])
+            text = render_markdown(PortfolioSnapshot("2026-12-24T00:00:00Z", repositories=[repo]))
+            self.assertIn("### No result to judge", text)
+            self.assertIn("- `%s`: no conclusive run on main: deploy" % REPO, text)
+            entry.unjudged = []
+            text = render_markdown(PortfolioSnapshot("2026-12-24T00:00:00Z", repositories=[repo]))
+            self.assertNotIn("### No result to judge", text)
+
     def test_one_unreadable_workflow_is_partial(self):
         result = self.outcome("ci", {"/actions/workflows/101/runs?branch=main&per_page=20": DENIED})
         self.assertEqual(result.status, "partial")
