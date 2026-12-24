@@ -78,6 +78,10 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(result.status, status)
                 self.assertIn("no conclusive run on main: deploy", result.detail)
                 self.assertEqual(list(result.items), ["tests.yml"] if status == "problem" else [])
+        many = [{"id": 200 + n, "name": "job-%02d" % n, "path": "%d.yml" % n, "state": "active"} for n in range(12)]
+        api = {path % item["id"]: {"total_count": 0, "workflow_runs": []} for item in many}
+        api["/actions/workflows?per_page=100"] = {"total_count": len(many), "workflows": many}
+        self.assertIn("job-11", self.outcome("ci", api).detail)
         self.assertNotIn("no conclusive run", self.ci(run_of("success")).detail)
         self.assertIn("no conclusive run on main: t", self.ci().detail)
 

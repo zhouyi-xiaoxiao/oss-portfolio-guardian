@@ -152,7 +152,7 @@ class RepoReader:
                 passed.append(text)
             else:
                 silent.append(name)
-        note = "no conclusive run on %s: %s" % (self.view["branch"], _summary(silent)) if silent else ""
+        note = "no conclusive run on %s: %s" % (self.view["branch"], "; ".join(silent)) if silent else ""
         if not (problems or unknown or passed):
             return Outcome("not_applicable", note, unjudged=silent)
         result = _conclude(problems, unknown, "%d workflow(s) passed on %s" % (len(passed), self.view["branch"]) if passed else "")

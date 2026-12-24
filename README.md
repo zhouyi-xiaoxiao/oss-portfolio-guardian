@@ -44,7 +44,7 @@ These are the repositories in `owned_repositories`, plus all public, non-fork re
 
 | Switch | Reports a problem when |
 | --- | --- |
-| `ci` | the latest finished GitHub Actions run of a workflow on the default branch failed (cancelled and skipped runs are passed over; a workflow with no other run is listed under "No result to judge") |
+| `ci` | the latest finished GitHub Actions run of a workflow on the default branch failed (cancelled and skipped runs are passed over; a workflow with no other run is named in the report) |
 | `disabled_workflows` | a workflow is disabled, by a person or by GitHub after inactivity |
 | `homepage` | the homepage set on GitHub answers 404, 410 or a server error, its host name does not exist, it refuses the connection, or its certificate is invalid |
 | `secret_scanning` | GitHub secret scanning is off |
