@@ -1,0 +1,20 @@
+{
+ "defaultBranchRef": {
+  "name": "main"
+ },
+ "forkCount": 0,
+ "hasIssuesEnabled": true,
+ "homepageUrl": "https://demo-tool.example-user.dev/",
+ "isArchived": false,
+ "isEmpty": false,
+ "issues": {
+  "totalCount": 3
+ },
+ "latestRelease": null,
+ "licenseInfo": null,
+ "nameWithOwner": "example-user/demo-tool",
+ "pullRequests": {
+  "totalCount": 2
+ },
+ "stargazerCount": 1
+}

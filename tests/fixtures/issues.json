@@ -1,0 +1,7 @@
+[
+{"author_association": "OWNER", "comments": 0, "created_at": "2026-04-26T00:00:00Z", "number": 9, "state": "open", "user": {"login": "example-user", "type": "User"}},
+{"author_association": "NONE", "comments": 0, "created_at": "2026-11-01T00:00:00Z", "number": 8, "state": "open", "user": {"login": "visitor", "type": "User"}},
+{"author_association": "NONE", "comments": 2, "created_at": "2026-10-01T00:00:00Z", "number": 7, "state": "open", "user": {"login": "visitor", "type": "User"}},
+{"author_association": "CONTRIBUTOR", "comments": 0, "created_at": "2026-10-05T00:00:00Z", "number": 6, "pull_request": {"url": "https://api.github.com/repos/example-user/demo-tool/pulls/6"}, "state": "open", "user": {"login": "contributor", "type": "User"}},
+{"author_association": "CONTRIBUTOR", "comments": 0, "created_at": "2026-01-01T00:00:00Z", "number": 5, "pull_request": {"url": "https://api.github.com/repos/example-user/demo-tool/pulls/5"}, "state": "open", "user": {"login": "dependabot[bot]", "type": "Bot"}}
+]

@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-from .config import GuardianConfig
+from . import hygiene
+from .config import HYGIENE_CHECKS, GuardianConfig
 from .github_client import GitHubClient, GitHubClientError
-from .models import AlertEvent, PRSnapshot, PortfolioSnapshot, RepoSnapshot
+from .links import LinkChecker
+from .models import AlertEvent, HygieneResult, PRSnapshot, PortfolioSnapshot, RepoSnapshot
+
+WORKERS = 8
 
 
 def utc_now() -> dt.datetime:
@@ -73,7 +79,8 @@ def classify_pr(data: Mapping[str, Any], stale_days: int = 45, user: str = "",
         status = str(check.get("status") or check.get("state") or "").upper()
         bucket = conclusion or status or "UNKNOWN"
         checks[bucket] = checks.get(bucket, 0) + 1
-        if conclusion in {"FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"}:
+        # Commit statuses have no conclusion; their result is in "state".
+        if (conclusion or status) in {"FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}:
             failed.append(name)
         elif status in {"IN_PROGRESS", "QUEUED", "PENDING", "EXPECTED"}:
             pending.append(name)
@@ -120,57 +127,131 @@ def _previous_repo_map(previous: Optional[PortfolioSnapshot]) -> Dict[str, RepoS
     return {item.repo: item for item in (previous.repositories if previous else [])}
 
 
-def _preserve_repo(previous: Optional[RepoSnapshot], repo: str, fetched_at: str, error: str) -> RepoSnapshot:
-    if previous:
-        return RepoSnapshot(repo=repo, open_issues=previous.open_issues, open_prs=previous.open_prs,
-                            stars=previous.stars, forks=previous.forks, fetched_at=previous.fetched_at,
-                            fetch_status="stale_error", error=error)
-    return RepoSnapshot(repo=repo, fetched_at=fetched_at, fetch_status="stale_error", error=error)
-
-
 def _event_key(kind: str, repo: str, number: Optional[int], detail: str = "") -> str:
-    return "%s|%s|%s|%s" % (kind, repo, number or "", detail)
+    # The day count of STALE_nD changes daily; the condition does not.
+    return "%s|%s|%s|%s" % (re.sub(r"^STALE_\d+D$", "STALE", kind), repo, number or "", detail)
+
+
+def _list_owned(client: GitHubClient, config: GuardianConfig, previous: Optional[PortfolioSnapshot],
+                statuses: Dict[str, str], errors: Dict[str, str]) -> List[str]:
+    """Explicit repositories plus every public non-fork repository of ``owned_user``."""
+    names = list(config.owned_repositories)
+    if config.owned_user:
+        key = "owned_user:%s" % config.owned_user
+        found: List[str] = []
+        page = 1
+        try:
+            while True:
+                rows = client.get("users/%s/repos?type=owner&sort=full_name&per_page=100&page=%d" % (config.owned_user, page))
+                if not isinstance(rows, list):
+                    raise GitHubClientError("unexpected response from GitHub")
+                found.extend(str(row["full_name"]) for row in rows if not row["fork"] and not row["private"])
+                if len(rows) < 100 or len(found) > config.max_repositories:
+                    break
+                page += 1
+            statuses[key] = "ok"
+        except (GitHubClientError, KeyError, TypeError) as exc:
+            statuses[key] = "stale_error"
+            errors[key] = str(exc)
+            prefix = config.owned_user.lower() + "/"
+            found.extend(item.repo for item in (previous.repositories if previous else [])
+                         if item.repo.lower().startswith(prefix))
+        names.extend(found)
+    unique: Dict[str, str] = {}
+    for name in names:
+        unique.setdefault(name.lower(), name)
+    result = list(unique.values())
+    if len(result) > config.max_repositories:
+        statuses["owned_repositories"] = "truncated"
+        errors["owned_repositories"] = "only the first %d repositories were read (max_repositories)" % config.max_repositories
+    return result[:config.max_repositories]
+
+
+def _read_owned(client: GitHubClient, config: GuardianConfig, repo: str, now: dt.datetime) -> Tuple[Any, Dict[str, Any]]:
+    try:
+        view = client.fetch_repository(repo)
+    except GitHubClientError as exc:
+        return exc, {}
+    return view, hygiene.read_repository(client, repo, view, config, now)
+
+
+def _owned_snapshots(client: GitHubClient, config: GuardianConfig, names: Sequence[str], now: dt.datetime,
+                     previous: Optional[PortfolioSnapshot], checker: LinkChecker) -> List[RepoSnapshot]:
+    generated = iso_utc(now)
+    old_repos = _previous_repo_map(previous)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        reads = list(pool.map(lambda repo: _read_owned(client, config, repo, now), names))
+    outcomes = hygiene.finish({repo: work for repo, (_, work) in zip(names, reads)}, checker)
+    result: List[RepoSnapshot] = []
+    for repo, (view, _) in zip(names, reads):
+        old = old_repos.get(repo)
+        found = outcomes[repo]
+        if isinstance(view, GitHubClientError):
+            item = RepoSnapshot(repo=repo, fetch_status="stale_error", error=str(view))
+            if old:
+                item.open_issues, item.open_prs, item.stars, item.forks = old.open_issues, old.open_prs, old.stars, old.forks
+                item.fetched_at, item.archived = old.fetched_at, old.archived
+            found = {check: hygiene.Outcome("unreadable", "the repository could not be read, see Fetch status") for check in HYGIENE_CHECKS if config.hygiene.get(check)}
+        else:
+            item = RepoSnapshot(repo=repo, open_issues=view["open_issues"], open_prs=view["open_prs"], stars=view["stars"],
+                                forks=view["forks"], fetched_at=generated, archived=view["archived"])
+        before = {entry.check: entry for entry in (old.hygiene if old else [])}
+        item.hygiene = [hygiene.to_result(check, outcome, before.get(check), generated) for check, outcome in found.items()]
+        result.append(item)
+    return result
 
 
 def analyze(client: GitHubClient, config: GuardianConfig, previous: Optional[PortfolioSnapshot] = None,
-            now: Optional[dt.datetime] = None) -> PortfolioSnapshot:
+            now: Optional[dt.datetime] = None, checker: Optional[LinkChecker] = None) -> PortfolioSnapshot:
     now = now or utc_now()
     generated = iso_utc(now)
+    checker = checker or LinkChecker(config.link_timeout, config.max_links)
     prs: List[PRSnapshot] = []
-    repositories: List[RepoSnapshot] = []
     statuses: Dict[str, str] = {}
+    errors: Dict[str, str] = {}
     try:
-        rows = client.fetch_pull_requests(config.repositories, config.github_user, config.max_prs)
+        # One more than the limit, so that a list that was cut short can be told from a full one.
+        rows = client.fetch_pull_requests(config.repositories, config.github_user, config.max_prs + 1) if config.repositories else []
+        more = len(rows) > config.max_prs
+        rows = rows[:config.max_prs]
         prs = [classify_pr(item, config.stale_days, config.github_user, config.bot_logins, now) for item in rows]
         statuses["pull_requests"] = "ok"
-    except GitHubClientError as exc:
+        if not config.repositories or not (config.github_user or rows):
+            statuses["pull_requests"] = "not_configured"
+        elif more:
+            statuses["pull_requests"] = "truncated"
+            errors["pull_requests"] = ("only the first %d open pull requests were read (max_prs); those of repositories "
+                                       "later in the list may be missing" % config.max_prs)
+    except (GitHubClientError, AttributeError, TypeError, ValueError) as exc:
         statuses["pull_requests"] = "stale_error"
+        errors["pull_requests"] = str(exc) if isinstance(exc, GitHubClientError) else "unexpected response from GitHub"
         if previous:
             prs = list(previous.prs)
             for item in prs:
                 item.fetch_status = "stale_error"
-    old_repos = _previous_repo_map(previous)
-    for repo in config.owned_repositories:
-        try:
-            data = client.fetch_repository(repo)
-            repositories.append(RepoSnapshot(repo=repo,
-                open_issues=int(data.get("openIssues") or data.get("open_issues") or 0),
-                open_prs=int(data.get("openPRs") or data.get("open_prs") or 0),
-                stars=int(data.get("stargazerCount") or data.get("stars") or 0),
-                forks=int(data.get("forkCount") or data.get("forks") or 0),
-                fetched_at=generated, fetch_status="ok"))
-            statuses["repo:%s" % repo] = "ok"
-        except (GitHubClientError, ValueError, TypeError) as exc:
-            repositories.append(_preserve_repo(old_repos.get(repo), repo, generated, str(exc)))
-            statuses["repo:%s" % repo] = "stale_error"
+    names = _list_owned(client, config, previous, statuses, errors)
+    repositories = _owned_snapshots(client, config, names, now, previous, checker)
+    for item in repositories:
+        statuses["repo:%s" % item.repo] = item.fetch_status
+        if item.error:
+            errors["repo:%s" % item.repo] = item.error
     events = emit_events(prs, repositories, previous, generated)
-    return PortfolioSnapshot(generated_at=generated, prs=prs, repositories=repositories,
-                             events=events, fetch_status=statuses)
+    return PortfolioSnapshot(generated_at=generated, prs=prs, repositories=repositories, events=events,
+                             fetch_status=statuses, fetch_errors=errors, api_calls=getattr(client, "calls", 0),
+                             link_requests=checker.requests)
+
+
+def _known_problems(result: Optional[HygieneResult]) -> Set[str]:
+    if not result:
+        return set()
+    known = set(result.items) if result.status == "problem" else set()
+    return known | (set(result.last_items) if result.last_status == "problem" else set())
 
 
 def emit_events(prs: Sequence[PRSnapshot], repositories: Sequence[RepoSnapshot],
-                 previous: Optional[PortfolioSnapshot], generated: str) -> List[AlertEvent]:
-    old_keys = {event.key for event in (previous.events if previous else [])}
+                previous: Optional[PortfolioSnapshot], generated: str) -> List[AlertEvent]:
+    """Return conditions that were not present in the previous snapshot."""
+    old_keys = {_event_key(status, pr.repo, pr.number) for pr in (previous.prs if previous else []) for status in pr.statuses}
     events: List[AlertEvent] = []
     for pr in prs:
         for status in pr.statuses:
@@ -182,13 +263,20 @@ def emit_events(prs: Sequence[PRSnapshot], repositories: Sequence[RepoSnapshot],
     old_repos = _previous_repo_map(previous)
     for repo in repositories:
         before = old_repos.get(repo.repo)
-        if not before or repo.fetch_status != "ok" or before.fetch_status != "ok":
+        old_checks = {item.check: item for item in (before.hygiene if before else [])}
+        for item in repo.hygiene:
+            new = [name for name in item.items if name not in _known_problems(old_checks.get(item.check))]
+            if item.status == "problem" and new:
+                kind = "HYGIENE_%s" % item.check.upper()
+                events.append(AlertEvent(key=_event_key(kind, repo.repo, None, ",".join(new)), kind=kind,
+                                         message="%s %s" % (repo.repo, ", ".join(new)), repo=repo.repo, created_at=generated))
+        if not before or repo.fetch_status != "ok":
             continue
         for field in ("open_issues", "open_prs", "stars", "forks"):
-            delta = getattr(repo, field) - getattr(before, field)
-            if delta:
-                kind = "REPO_%s_DELTA" % field.upper()
-                key = _event_key(kind, repo.repo, None, str(delta))
-                if key not in old_keys:
-                    events.append(AlertEvent(key=key, kind=kind, message="%s %s %+d" % (repo.repo, field, delta), repo=repo.repo, created_at=generated))
+            now_value, old_value = getattr(repo, field), getattr(before, field)
+            if now_value is None or old_value is None or now_value == old_value:
+                continue
+            delta = now_value - old_value
+            kind = "REPO_%s_DELTA" % field.upper()
+            events.append(AlertEvent(key=_event_key(kind, repo.repo, None, str(delta)), kind=kind, message="%s %s %+d" % (repo.repo, field, delta), repo=repo.repo, created_at=generated))
     return events

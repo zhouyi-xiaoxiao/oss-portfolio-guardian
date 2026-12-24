@@ -18,5 +18,22 @@
   "lock_path": "guardian-state.lock",
   "gh_timeout": 40,
   "max_prs": 100,
-  "max_repositories": 100
+  "max_repositories": 100,
+  "owned_user": "",
+  "hygiene": {
+    "ci": true,
+    "disabled_workflows": true,
+    "homepage": true,
+    "secret_scanning": true,
+    "unanswered": true,
+    "license": true,
+    "readme_links": true,
+    "release": true,
+    "bot_commits": true
+  },
+  "unanswered_days": 14,
+  "bot_commit_ratio": 0.5,
+  "link_timeout": 15,
+  "max_links": 1000,
+  "max_api_calls": 2000
 }
