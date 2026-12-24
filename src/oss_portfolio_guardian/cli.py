@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-import json
+import base64
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
@@ -32,16 +32,28 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _demo_snapshot() -> PortfolioSnapshot:
+    repo = "example-user/demo-tool"
+    api = "repos/%s" % repo
     config = GuardianConfig.from_mapping({
-        "repositories": ["example-org/example-lib"],
-        "owned_repositories": ["example-user/demo-tool"],
-        "github_user": "example-user",
-        "state_path": "demo-state.json",
-        "lock_path": "demo-state.lock",
-    })
+        "repositories": ["example-org/example-lib"], "owned_repositories": [repo], "github_user": "example-user"})
+    readme = base64.b64encode(b"[guide](docs/guide.md) and [notes](docs/missing.md)").decode("ascii")
     client = FakeGitHubClient(
         prs=[{"repo": "example-org/example-lib", "number": 7, "title": "Improve docs", "url": "https://github.com/example-org/example-lib/pull/7", "updatedAt": "2099-01-01T00:00:00Z", "state": "OPEN"}],
-        repositories={"example-user/demo-tool": {"openIssues": 1, "openPRs": 0, "stargazerCount": 12, "forkCount": 2}},
+        repositories={repo: {
+            "nameWithOwner": repo, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0},
+            "stargazerCount": 12, "forkCount": 2, "defaultBranchRef": {"name": "main"}, "isArchived": False,
+            "isEmpty": False, "homepageUrl": "", "licenseInfo": {"key": "mit"}, "latestRelease": {"tagName": "v1.0.0"}}},
+        api={
+            api: {},
+            api + "/actions/workflows?per_page=100": {"total_count": 1, "workflows": [
+                {"id": 1, "name": "tests", "path": ".github/workflows/tests.yml", "state": "active"}]},
+            api + "/actions/workflows/1/runs?branch=main&per_page=20": {"total_count": 1, "workflow_runs": [
+                {"event": "push", "status": "completed", "conclusion": "failure", "created_at": "2026-01-02T00:00:00Z"}]},
+            api + "/git/trees/main?recursive=1": {"truncated": False, "tree": [
+                {"path": "README.md", "type": "blob"}, {"path": "docs/guide.md", "type": "blob"}]},
+            api + "/readme": {"path": "README.md", "encoding": "base64", "content": readme},
+            api + "/commits?sha=main&per_page=100": [],
+        },
     )
     return analyze(client, config)
 
@@ -59,13 +71,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         if args.command == "validate-config":
             config = load_config(args.config)
-            print("valid configuration: %d tracked repositories, %d owned repositories" % (len(config.repositories), len(config.owned_repositories)))
+            print("valid configuration: %d tracked repositories, %d owned repositories%s" % (
+                len(config.repositories), len(config.owned_repositories),
+                ", plus all public repositories of %s" % config.owned_user if config.owned_user else ""))
             return 0
         if args.command == "demo":
             _print_snapshot(_demo_snapshot())
             return 0
         config = load_config(args.config)
-        client = GhCliClient(timeout=config.gh_timeout)
+        client = GhCliClient(timeout=config.gh_timeout, max_calls=config.max_api_calls)
         state = StateStore(config.state_path, config.lock_path, timeout=0)
         with state:
             previous_raw = state.load()
@@ -76,7 +90,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.output_md and not args.dry_run:
             Path(args.output_md).parent.mkdir(parents=True, exist_ok=True)
             Path(args.output_md).write_text(render_markdown(snapshot), encoding="utf-8")
-        _print_snapshot(snapshot, getattr(args, "as_json", False))
+        _print_snapshot(snapshot, args.json)
         return 0
     except (ConfigError, LockError) as exc:
         print("error: %s" % exc, file=sys.stderr)

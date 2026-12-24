@@ -6,9 +6,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from oss_portfolio_guardian.analyzer import analyze, classify_pr, emit_events, human_feedback, is_bot_login
-from oss_portfolio_guardian.config import GuardianConfig
+from oss_portfolio_guardian.config import HYGIENE_CHECKS, GuardianConfig
 from oss_portfolio_guardian.github_client import FakeGitHubClient, GitHubClientError
 from oss_portfolio_guardian.models import PortfolioSnapshot, RepoSnapshot
+from tests.gh_replay import fixture
 
 NOW = dt.datetime(2026, 1, 31, tzinfo=dt.timezone.utc)
 BASE = {"repo": "example-org/example-lib", "number": 4, "title": "Example", "updatedAt": "2026-01-30T00:00:00Z"}
@@ -105,6 +106,14 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(result.prs[0].key, old_pr.key)
         self.assertEqual(result.prs[0].fetch_status, "stale_error")
 
+    def test_malformed_pull_request_keeps_the_previous_ones(self):
+        previous = PortfolioSnapshot(generated_at="old", prs=[classify_pr(BASE, now=NOW)])
+        config = GuardianConfig.from_mapping({"repositories": ["example-org/example-lib"], "github_user": "example-user"})
+        for bad in (dict(BASE, number="x"), dict(BASE, labels=5)):
+            result = analyze(FakeGitHubClient(prs=[bad]), config, previous=previous, now=NOW)
+            self.assertEqual(result.fetch_status["pull_requests"], "stale_error")
+            self.assertEqual(result.prs[0].fetch_status, "stale_error")
+
     def test_transient_error_preserves_repo_counts(self):
         previous = PortfolioSnapshot(generated_at="old", repositories=[RepoSnapshot("example-user/demo-tool", 3, 2, 9, 4)])
         config = GuardianConfig.from_mapping({"owned_repositories": ["example-user/demo-tool"]})
@@ -114,11 +123,27 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(repo.fetch_status, "stale_error")
 
     def test_successful_fake_client(self):
-        config = GuardianConfig.from_mapping({"repositories": ["example-org/example-lib"], "owned_repositories": ["example-user/demo-tool"]})
-        client = FakeGitHubClient(prs=[BASE], repositories={"example-user/demo-tool": {"openIssues": 2, "stargazerCount": 8}})
+        config = GuardianConfig.from_mapping({"repositories": ["example-org/example-lib"], "owned_repositories": ["example-user/demo-tool"],
+                                              "hygiene": {name: False for name in HYGIENE_CHECKS}})
+        client = FakeGitHubClient(prs=[BASE], repositories={"example-user/demo-tool": dict(fixture("repo_view.json"), stargazerCount=8)})
         result = analyze(client, config, now=NOW)
         self.assertEqual(len(result.prs), 1)
         self.assertEqual(result.repositories[0].stars, 8)
+
+    def test_failed_commit_status_is_a_failure(self):
+        # Commit statuses carry "state" instead of "conclusion".
+        result = classify_pr(dict(BASE, statusCheckRollup=[{"context": "external-ci", "state": "FAILURE"}]), now=NOW)
+        self.assertEqual(result.failed_checks, ["external-ci"])
+        self.assertIn("CI_FAILURE", result.statuses)
+
+    def test_same_condition_is_not_repeated_on_later_runs(self):
+        config = GuardianConfig.from_mapping({"repositories": ["example-org/example-lib"], "github_user": "example-user"})
+        client = FakeGitHubClient(prs=[dict(BASE, mergeable="CONFLICTING", updatedAt="2025-11-01T00:00:00Z")])
+        snapshot, counts = None, []
+        for day in range(4):
+            snapshot = analyze(client, config, previous=snapshot, now=NOW + dt.timedelta(days=day))
+            counts.append(len(snapshot.events))
+        self.assertEqual(counts, [2, 0, 0, 0])
 
     def test_event_key_includes_status(self):
         pr = classify_pr(dict(BASE, mergeable="CONFLICTING"), now=NOW)

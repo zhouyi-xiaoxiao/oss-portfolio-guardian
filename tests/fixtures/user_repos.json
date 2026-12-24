@@ -1,0 +1,5 @@
+[
+{"archived": false, "fork": false, "full_name": "example-user/demo-tool", "private": false},
+{"archived": false, "fork": true, "full_name": "example-user/forked", "private": false},
+{"archived": true, "fork": false, "full_name": "example-user/old-tool", "private": false}
+]

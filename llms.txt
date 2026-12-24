@@ -1,10 +1,10 @@
 # OSS Portfolio Guardian
 
-> A Python 3.9+ standard-library-only monitor that creates read-only Markdown or JSON reports from GitHub CLI metadata.
+> Read-only command that reports on open pull requests and on the state of maintained GitHub repositories. Python 3.9+, standard library only.
 
-## Architecture and capabilities
+## How it works
 
-`GhCliClient` performs bounded read-only `gh` queries while `analyzer` classifies CI, merge conflicts, requested changes, CLA signals, human feedback, and stale pull requests against configured thresholds. Transient read errors surface as `stale_error` while retaining the last successful snapshot. `StateStore` uses an atomic write and single-instance filesystem lock. `renderer` emits Markdown or stable JSON. GitHub mutation operations are absent.
+`GhCliClient` runs `gh repo view`, `gh pr list` and `gh api --method GET` on a fixed list of endpoints and refuses anything else. `analyzer` classifies pull requests and compares with the previous run. `hygiene` checks maintained repositories: CI result, disabled workflows, homepage, secret scanning, unanswered threads, license, README links, release or tag, share of bot commits. `links` requests each distinct URL once. A read that fails is reported as `stale_error`, `unreadable` or `partial`, with the last known values.
 
 ## Entrypoints
 
@@ -16,12 +16,14 @@
 ## Key files
 
 - `src/oss_portfolio_guardian/github_client.py` GitHub CLI and fake clients
-- `src/oss_portfolio_guardian/analyzer.py` status and alert classification
+- `src/oss_portfolio_guardian/analyzer.py` pull request status, repository counts and alerts
+- `src/oss_portfolio_guardian/hygiene.py` repository checks
+- `src/oss_portfolio_guardian/links.py` link extraction and requests
 - `src/oss_portfolio_guardian/storage.py` atomic state and locking
 - `src/oss_portfolio_guardian/renderer.py` Markdown and JSON output
 - `examples/config.example.json` synthetic configuration
 
-## Author & Entity Graph
+## Author
 
 - [Xiaoxiao Zhouyi](https://zhouyixiaoxiao.com/#person)
 - [GitHub](https://github.com/zhouyi-xiaoxiao)

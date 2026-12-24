@@ -2,9 +2,9 @@ cff-version: 1.2.0
 type: software
 message: "If you use OSS Portfolio Guardian, please cite this software."
 title: "OSS Portfolio Guardian"
-version: "0.1.0"
-date-released: "2026-12-13"
-abstract: "Read-only, dependency-free Python monitor that turns GitHub CLI metadata into Markdown or JSON portfolio reports with bounded reads, status classification, stale-error retention, alert fingerprinting, and atomic local state."
+version: "0.2.0"
+date-released: "2026-12-24"
+abstract: "Read-only Python command that reports on open pull requests and on the state of maintained GitHub repositories, as Markdown or JSON."
 authors:
   - family-names: "Zhouyi"
     given-names: "Xiaoxiao"

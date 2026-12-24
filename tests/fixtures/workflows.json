@@ -1,0 +1,7 @@
+{
+"total_count": 2,
+"workflows": [
+{"created_at": "2026-02-25T02:03:13.000+00:00", "id": 101, "name": "weekly-audit", "path": ".github/workflows/weekly-audit.yml", "state": "disabled_inactivity", "updated_at": "2026-08-09T04:48:38.000+01:00"},
+{"created_at": "2026-02-25T02:03:14.000+00:00", "id": 102, "name": "site-pages", "path": ".github/workflows/site-pages.yml", "state": "active", "updated_at": "2026-02-25T02:03:14.000+00:00"}
+]
+}
